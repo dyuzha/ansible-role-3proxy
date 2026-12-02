@@ -1,0 +1,50 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Gather service facts # // Зачем эта задача
+      ansible.builtin.service_facts:
+
+    - name: Assert 3proxy service is enabled
+      ansible.builtin.assert:
+        that:
+          - "'3proxy.service' in ansible_facts.services"
+          - ansible_facts.services['3proxy.service'].status == 'enabled'
+        fail_msg: 3proxy service is not enabled
+
+    - name: Check 3proxy process
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/pgrep
+          - -u
+          - proxy3
+          - -x
+          - 3proxy
+      changed_when: false
+    - name: Read 3proxy configuration
+      ansible.builtin.slurp:
+        src: /etc/3proxy/3proxy.cfg
+      register: proxy3_config
+
+    - name: Assert configured proxy ports
+      ansible.builtin.assert:
+        that:
+          - "'proxy -n -p3128 -a' in (proxy3_config.content | b64decode)"
+          - "'socks -n -p1080' in (proxy3_config.content | b64decode)"
+        fail_msg: 3proxy configuration does not contain the expected proxy ports
+
+    - name: Check listening TCP ports
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/ss
+          - -ltnH
+      register: proxy3_listening_ports
+      changed_when: false
+
+    - name: Assert proxy ports are listening
+      ansible.builtin.assert:
+        that:
+          - proxy3_listening_ports.stdout is search('127\\.0\\.0\\.1:3128|0\\.0\\.0\\.0:3128')
+          - proxy3_listening_ports.stdout is search('127\\.0\\.0\\.1:1080|0\\.0\\.0\\.0:1080')
+        fail_msg: 3proxy is not listening on ports 3128 and 1080

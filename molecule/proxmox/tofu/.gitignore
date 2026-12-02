@@ -1,0 +1,10 @@
+# Изолированный OpenTofu-проект сценария proxmox: свой state, свой план,
+# свой VM ID. Ничего из tofu/tofu-proxmox-test здесь не используется.
+.terraform/
+.terraform.lock.hcl.bak
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+override.tf
+override.tf.json

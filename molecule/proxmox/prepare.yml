@@ -1,0 +1,115 @@
+---
+# Подготовка тестовой VM к применению роли. VM уже создана в create.yml.
+# Плейбук ничего не «исправляет» молча: он проверяет, что гостевая ОС готова,
+# а роль дальше получает честные ошибки, если что-то не так.
+- name: Prepare
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Wait for initial apt and dpkg activity to finish
+      ansible.builtin.shell: >-
+        while pgrep -x apt-get >/dev/null || pgrep -x dpkg >/dev/null;
+        do sleep 5; done
+      args:
+        executable: /bin/bash
+      become: true
+      changed_when: false
+      timeout: 900
+
+    - name: Assert that the test VM runs a supported OS
+      ansible.builtin.assert:
+        that:
+          - ansible_os_family == 'Debian'
+          - ansible_distribution in ['Debian', 'Ubuntu']
+          - ansible_architecture in ['x86_64', 'aarch64']
+        fail_msg: >-
+          Тестовая VM должна работать на Debian или Ubuntu, получено:
+          {{ ansible_distribution }} {{ ansible_distribution_version }}.
+        quiet: true
+
+    - name: Assert that systemd is the init system
+      ansible.builtin.assert:
+        that:
+          - ansible_service_mgr == 'systemd'
+        fail_msg: "Ожидался systemd, получено: {{ ansible_service_mgr }}."
+        quiet: true
+
+    - name: Gather service facts
+      ansible.builtin.service_facts:
+
+    - name: Check the QEMU Guest Agent channel
+      ansible.builtin.stat:
+        path: /dev/virtio-ports/org.qemu.guest_agent.0
+      register: proxy3_guest_agent_port
+
+    - name: Look up the QEMU Guest Agent package
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/dpkg-query
+          - -W
+          - -f=${Status}
+          - qemu-guest-agent
+      register: proxy3_guest_agent_package
+      changed_when: false
+      failed_when: false
+
+    - name: Assert that the QEMU Guest Agent is installed in the guest
+      ansible.builtin.assert:
+        that:
+          - proxy3_guest_agent_port.stat.exists
+          - proxy3_guest_agent_package.rc == 0
+          - "'install ok installed' in proxy3_guest_agent_package.stdout"
+        fail_msg: >-
+          В гостевой ОС нет рабочего qemu-guest-agent: адрес VM нельзя получить
+          через Guest Agent. Установите пакет в шаблоне 9002.
+        quiet: true
+
+    - name: Assert that the QEMU Guest Agent service is running
+      ansible.builtin.assert:
+        that:
+          - "'qemu-guest-agent.service' in ansible_facts.services"
+          - ansible_facts.services['qemu-guest-agent.service'].state == 'running'
+        fail_msg: qemu-guest-agent.service не запущен в гостевой ОС.
+        quiet: true
+
+    # Роль работает с become: true. Если sudo у пользователя нет, лучше упасть
+    # здесь с понятным сообщением, а не внутри роли.
+    - name: Check that become gives root on the test VM
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/id
+          - -u
+      become: true
+      register: proxy3_prepare_root
+      changed_when: false
+      failed_when: false
+
+    - name: Assert that become gives root on the test VM
+      ansible.builtin.assert:
+        that:
+          - proxy3_prepare_root.rc == 0
+          - proxy3_prepare_root.stdout | trim == '0'
+        fail_msg: >-
+          Пользователь {{ ansible_user }} не может получить root через sudo:
+          роль требует become. Выдайте sudo в шаблоне или задайте другого
+          пользователя через MOLECULE_PROXMOX_SSH_USER.
+        quiet: true
+
+    - name: Check tools used by the role and by verify
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /usr/bin/ss
+        - /usr/bin/pgrep
+        - /usr/bin/grep
+      register: proxy3_prepare_tools
+
+    - name: Assert that required tools are present
+      ansible.builtin.assert:
+        that:
+          - proxy3_prepare_tools.results | rejectattr('stat.exists') | list | length == 0
+        fail_msg: >-
+          В образе нет обязательных инструментов:
+          {{ proxy3_prepare_tools.results | rejectattr('stat.exists') | map(attribute='item') | list }}.
+        quiet: true

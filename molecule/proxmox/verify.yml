@@ -1,0 +1,93 @@
+---
+# Проверки фактического локального состояния 3proxy после применения роли.
+# Внешний HTTP/SOCKS E2E намеренно не входит в этот сценарий.
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Gather service facts
+      ansible.builtin.service_facts:
+
+    - name: Assert 3proxy service is enabled
+      ansible.builtin.assert:
+        that:
+          - "'3proxy.service' in ansible_facts.services"
+          - ansible_facts.services['3proxy.service'].status == 'enabled'
+        fail_msg: >-
+          3proxy.service не найден или не включён:
+          {{ ansible_facts.services['3proxy.service'] | default('unit not found') }}
+        quiet: true
+
+    - name: Check 3proxy process runs from the proxy3 user
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/pgrep
+          - -u
+          - proxy3
+          - -x
+          - 3proxy
+      register: proxy3_verify_process
+      changed_when: false
+
+    - name: Assert the 3proxy process belongs to the proxy3 user
+      ansible.builtin.assert:
+        that:
+          - proxy3_verify_process.stdout | trim | length > 0
+        fail_msg: Процесс 3proxy не запущен от пользователя proxy3.
+        quiet: true
+
+    - name: Read 3proxy configuration
+      ansible.builtin.slurp:
+        src: /etc/3proxy/3proxy.cfg
+      register: proxy3_verify_config
+      no_log: true
+
+    - name: Assert configured proxy and socks ports
+      ansible.builtin.assert:
+        that:
+          - "'proxy -n -p' ~ (proxy3_http_port | string) ~ ' -a' in proxy3_verify_config_text"
+          - "'socks -n -p' ~ (proxy3_socks_port | string) in proxy3_verify_config_text"
+        fail_msg: >-
+          Конфигурация 3proxy не содержит ожидаемых портов
+          {{ proxy3_http_port }} и {{ proxy3_socks_port }}.
+        quiet: true
+      vars:
+        proxy3_verify_config_text: "{{ proxy3_verify_config.content | b64decode }}"
+
+    - name: Check listening TCP ports
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/ss
+          - -ltnH
+      register: proxy3_verify_listening_ports
+      changed_when: false
+
+    - name: Assert that 3proxy listens on both ports
+      ansible.builtin.assert:
+        that:
+          - proxy3_verify_listening_ports.stdout is search('(127\.0\.0\.1|0\.0\.0\.0|\*):' ~ (proxy3_http_port | string) ~ '\s')
+          - proxy3_verify_listening_ports.stdout is search('(127\.0\.0\.1|0\.0\.0\.0|\*):' ~ (proxy3_socks_port | string) ~ '\s')
+        fail_msg: >-
+          3proxy не слушает порты {{ proxy3_http_port }} и {{ proxy3_socks_port }}:
+          {{ proxy3_verify_listening_ports.stdout }}
+        quiet: true
+
+    - name: Check that the client password is not exposed in the configuration
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/grep
+          - -F
+          - "{{ proxy3_clients[0].password }}"
+          - /etc/3proxy/3proxy.cfg
+      register: proxy3_verify_plaintext_password
+      changed_when: false
+      failed_when: false
+      no_log: true
+
+    - name: Assert that the configuration stores only password hashes
+      ansible.builtin.assert:
+        that:
+          - proxy3_verify_plaintext_password.rc != 0
+        fail_msg: В конфигурации 3proxy найден пароль в открытом виде.
+        quiet: true

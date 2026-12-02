@@ -1,0 +1,15 @@
+playbook.yml
+inventory.ini
+ansible.cfg
+ansible.log
+*.DS_Store
+.ansible/
+.venv/
+
+# Molecule: сценарий proxmox (изолированный OpenTofu-проект со своим state)
+molecule/proxmox/tofu/.terraform/
+molecule/proxmox/tofu/.terraform.lock.hcl.bak
+molecule/proxmox/tofu/*.tfstate
+molecule/proxmox/tofu/*.tfstate.*
+molecule/proxmox/tofu/*.tfplan
+molecule/proxmox/tofu/molecule.auto.tfvars

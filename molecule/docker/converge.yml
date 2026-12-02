@@ -1,0 +1,8 @@
+# Что будет накатывать
+---
+- name: Converge
+  hosts: all
+  become: true
+  roles:
+    - role: dyuzha.proxy3
+      proxy3_apt_update_cache: false

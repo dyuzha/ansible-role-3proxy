@@ -1,0 +1,107 @@
+---
+# Удаление тестовой VM. Выполняется на localhost и работает только со state
+# внутри molecule/proxmox/tofu. Шаблон 9002, пул Tofu-pull, datastore и чужие
+# VM destroy не затрагивает: в конфигурации описан единственный ресурс.
+- name: Destroy
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    proxmox_tofu_dir: "{{ lookup('env', 'MOLECULE_SCENARIO_DIRECTORY') }}/tofu"
+    proxmox_tofu_bin: "{{ lookup('env', 'MOLECULE_PROXMOX_TOFU_BIN') | default('tofu', true) }}"
+    proxmox_vm_id: "unknown"
+  tasks:
+    # destroy должен работать и после неудачного / частичного create,
+    # поэтому проверки окружения здесь мягкие: без них destroy просто
+    # сообщит, что удалять нечего.
+    - name: Read resources from the isolated OpenTofu state
+      ansible.builtin.command:
+        argv:
+          - "{{ proxmox_tofu_bin }}"
+          - state
+          - list
+      args:
+        chdir: "{{ proxmox_tofu_dir }}"
+      register: proxmox_state_resources
+      changed_when: false
+      failed_when: false
+
+    - name: Report that there is nothing to destroy
+      ansible.builtin.debug:
+        msg: >-
+          В изолированном state нет ресурсов: тестовая VM не создавалась
+          или уже удалена.
+      when: proxmox_state_resources.stdout | default('') | trim == ''
+
+    - name: Read the managed VM ID from the isolated state
+      ansible.builtin.command:
+        argv:
+          - "{{ proxmox_tofu_bin }}"
+          - state
+          - show
+          - proxmox_virtual_environment_vm.proxy3_test
+      args:
+        chdir: "{{ proxmox_tofu_dir }}"
+      register: proxmox_state_json
+      changed_when: false
+      no_log: true
+      when: proxmox_state_resources.stdout | default('') | trim != ''
+
+    - name: Set the VM ID used by OpenTofu destroy
+      ansible.builtin.set_fact:
+        proxmox_vm_id: >-
+          {{ proxmox_state_json.stdout | regex_search('^\s*id\s*=\s*"([0-9]+)"', '\1', multiline=True) | first | int }}
+      when: proxmox_state_resources.stdout | default('') | trim != ''
+
+    - name: Destroy the test VM and its isolated state
+      ansible.builtin.command:
+        argv:
+          - "{{ proxmox_tofu_bin }}"
+          - destroy
+          - -auto-approve
+          - -input=false
+          - -no-color
+          - -lock-timeout=60s
+          - -var=vm_id={{ proxmox_vm_id }}
+      args:
+        chdir: "{{ proxmox_tofu_dir }}"
+      register: proxmox_tofu_destroy
+      changed_when: false
+      when:
+        - proxmox_state_resources.stdout | default('') | trim != ''
+
+    - name: Verify that the test VM is gone
+      ansible.builtin.command:
+        argv:
+          - "{{ proxmox_tofu_bin }}"
+          - state
+          - list
+      args:
+        chdir: "{{ proxmox_tofu_dir }}"
+      register: proxmox_state_after_destroy
+      changed_when: false
+      failed_when: false
+
+    - name: Assert that no resources remain in the isolated state
+      ansible.builtin.assert:
+        that:
+          - proxmox_state_after_destroy.stdout | default('') | trim == ''
+        fail_msg: >-
+          После destroy в state остались ресурсы:
+          {{ proxmox_state_after_destroy.stdout }}. Проверьте тестовую VM {{ proxmox_vm_id }}
+          вручную.
+        quiet: true
+
+    - name: Remove the isolated plan file
+      ansible.builtin.file:
+        path: "{{ proxmox_tofu_dir }}/molecule-proxmox.tfplan"
+        state: absent
+
+    - name: Clear the Molecule instance configuration
+      ansible.builtin.copy:
+        content: |
+          # Molecule managed
+
+          []
+        dest: "{{ molecule_instance_config }}"
+        mode: "0600"

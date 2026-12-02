@@ -1,0 +1,14 @@
+---
+- name: "Reload UFW"
+  community.general.ufw:
+    state: reloaded
+  become: true
+
+- name: "Restart 3proxy service"
+  ansible.builtin.systemd:
+    service: 3proxy
+    state: restarted
+    enabled: true
+    daemon_reload: true
+  become: true
+  when: not ansible_check_mode

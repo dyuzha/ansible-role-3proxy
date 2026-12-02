@@ -1,0 +1,57 @@
+---
+# Кто создаем инстансы (Механизм)
+driver:
+  name: docker # Плагин docker, Можно podman
+
+# Что имено создавать (Конкретные среды)
+platforms:
+  - name: instance # // Произвольно имя "хоста" к которому будут обращаться
+    image: geerlingguy/docker-ubuntu2204-ansible:latest
+    pre_build_image: true # Не строить образ из Dockerfile, а использовтаь существующий image
+    docker_host: unix:///Users/dyuzha/.config/colima/default/docker.sock
+    user: root
+    privileged: true
+    cgroupns_mode: host
+    tmpfs:
+      - /run # Исопльзуется systemd сервисами для runtime состояния (PID, socket, systemd runtime data, временные состояния сервисов, lock-файлы)
+      - /run/lock # Каталог лог файлов для systemd и др
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    command: /lib/systemd/systemd
+
+# Можно не писать, они по умолчанию
+# Чем накатывать
+# (Кому передавать
+# - converge.yml,
+# - инвентарь (сгенерированный),
+# - кто будет запускать - prepare.yml, side_effect.yml и другие плейбуки)
+provisioner:
+  name: ansible
+  inventory:
+    host_vars:
+      instance:
+        ansible_user: root
+        ansible_remote_tmp: /var/tmp
+
+# Можно не писать, они по умолчанию
+# Чем проверять?
+verifier:
+  name: ansible
+
+# Явно комментируем этапы, которые не используем
+scenario:
+  name: docker
+  test_sequence:
+    # - dependency
+    # - cleanup
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - side_effect
+    - converge
+    # - cleanup
+    - destroy

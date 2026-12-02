@@ -1,0 +1,11 @@
+---
+- name: Cleanup
+  hosts: all
+  become: true
+  ignore_unreachable: true
+  tasks:
+    - name: Stop 3proxy before destroying the instance
+      ansible.builtin.systemd:
+        name: 3proxy
+        state: stopped
+      failed_when: false

@@ -1,0 +1,15 @@
+---
+# Остановка сервиса перед удалением VM. Плейбук не должен блокировать destroy:
+# если VM уже недоступна, шаги пропускаются и Molecule идёт дальше к destroy.yml.
+- name: Cleanup
+  hosts: all
+  become: true
+  gather_facts: false
+  ignore_unreachable: true
+  tasks:
+    - name: Stop 3proxy before destroying the test VM
+      ansible.builtin.systemd:
+        name: 3proxy
+        state: stopped
+      failed_when: false
+      when: not ansible_check_mode

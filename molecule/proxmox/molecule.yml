@@ -1,0 +1,72 @@
+---
+# Molecule-сценарий proxmox: тест роли proxy3 на настоящей VM в Proxmox VE.
+#
+# Разделение ответственности:
+#   OpenTofu (molecule/proxmox/tofu) — жизненный цикл VM: clone/start/destroy;
+#   Molecule                         — тестовый жизненный цикл роли;
+#   Ansible                          — содержимое VM.
+#
+# Драйвер `default` — это delegated-драйвер Molecule: VM создаёт OpenTofu,
+# Molecule только подключается к уже созданному хосту. Имя `delegated` в
+# molecule 26.11 не загружается (плагин регистрируется как `default`),
+# подробности в README сценария.
+
+driver:
+  name: default
+  options:
+    managed: true
+
+platforms:
+  - name: proxy3-test
+    groups:
+      - proxy3_test
+
+# Зависимости роли: только коллекции. Роль подключается из этого репозитория,
+# а не из Galaxy, поэтому в requirements.yml нет списка ролей.
+dependency:
+  name: galaxy
+  options:
+    requirements-file: requirements.yml
+
+provisioner:
+  name: ansible
+  inventory:
+    host_vars:
+      proxy3-test:
+        ansible_remote_tmp: /var/tmp
+    # Единый источник значений для converge и verify: те же порты и клиенты.
+    group_vars:
+      proxy3_test:
+        proxy3_http_port: 3128
+        proxy3_socks_port: 1080
+        proxy3_clients:
+          - name: client0
+            password: qwe123
+  playbooks:
+    create: create.yml
+    prepare: prepare.yml
+    converge: converge.yml
+    side_effect: side_effect.yml
+    verify: verify.yml
+    cleanup: cleanup.yml
+    destroy: destroy.yml
+
+verifier:
+  name: ansible
+
+scenario:
+  name: proxmox
+  test_sequence:
+    - dependency
+    - cleanup
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - side_effect
+    - converge
+    - verify
+    - cleanup
+    - destroy

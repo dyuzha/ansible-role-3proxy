@@ -1,0 +1,34 @@
+---
+# Side effect: останавливаем сервис, чтобы следующий converge доказал, что он
+# восстанавливает рабочее состояние, а verify проверял именно восстановленный
+# сервис, а не состояние после первого converge.
+- name: Side effect
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Stop 3proxy service
+      ansible.builtin.systemd:
+        name: 3proxy
+        state: stopped
+
+    - name: Check that 3proxy is not running after the side effect
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/pgrep
+          - -u
+          - proxy3
+          - -x
+          - 3proxy
+      register: proxy3_side_effect_process
+      changed_when: false
+      failed_when: false
+
+    - name: Assert that the side effect really stopped the service
+      ansible.builtin.assert:
+        that:
+          - proxy3_side_effect_process.rc != 0
+        fail_msg: >-
+          После остановки сервиса процесс 3proxy всё ещё работает.
+          Side effect не сработал, восстановление проверять бессмысленно.
+        quiet: true

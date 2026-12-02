@@ -1,0 +1,39 @@
+---
+# Версия исходного архива 3proxy.
+proxy3_version: 0.9.5
+
+# SHA256 архива; обновлять одновременно с proxy3_version.
+proxy3_sources_checksum: "sha256:6f6da51d9bba93231e12acd707bb6cf86a1ab9491dc6dd0c79750cb3641541a3"
+
+# Порт HTTP-прокси.
+proxy3_http_port: 3128
+
+# Порт SOCKS-прокси.
+proxy3_socks_port: 1080
+
+# Идентификаторы системной группы и пользователя 3proxy.
+proxy3_system_group_id: 200
+proxy3_system_user_id: 201
+
+# DNS-серверы для разрешения имён.
+proxy3_dns:
+  - 1.1.1.1
+  - 1.0.0.1
+
+# Включать ли настройку Uncomplicated Firewall.
+# Если false, правила доступа нужно настроить другим способом.
+proxy3_use_ufw: false
+
+# Версия пакета build-essential для apt.
+proxy3_build_essential_version: latest
+
+# Обновлять ли кэш apt перед установкой build-essential.
+proxy3_apt_update_cache: true
+
+# Таймаут ожидания блокировки apt/dpkg при установке build-essential.
+proxy3_apt_lock_timeout: 900
+
+# Клиенты прокси; при пустом или неопределённом списке принимаются все подключения.
+proxy3_clients:
+  - name: client0
+    password: qwe123

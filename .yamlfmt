@@ -1,0 +1,17 @@
+# Конфигурация форматирования YAML для standalone-роли.
+formatter:
+  type: basic
+  indent: 2
+  max_line_length: 160
+  include_document_start: true
+  pad_line_comments: 1
+  eof_newline: true
+  trim_trailing_whitespace: true
+  retain_line_breaks: true
+  # Не переупаковывать блочные скаляры с Jinja внутри
+  scan_folded_as_literal: true
+
+# Кэш OpenTofu не форматируется: его нет в git.
+# Exclude — литеральный путь: glob'ы без флага -dstar не работают.
+exclude:
+  - molecule/proxmox/tofu/.terraform

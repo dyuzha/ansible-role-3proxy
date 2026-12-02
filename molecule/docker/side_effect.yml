@@ -1,0 +1,9 @@
+---
+- name: Side effect
+  hosts: all
+  become: true
+  tasks:
+    - name: Stop 3proxy service
+      ansible.builtin.systemd:
+        name: 3proxy
+        state: stopped
