@@ -8,7 +8,6 @@ platforms:
   - name: instance # // Произвольно имя "хоста" к которому будут обращаться
     image: geerlingguy/docker-ubuntu2204-ansible:latest
     pre_build_image: true # Не строить образ из Dockerfile, а использовтаь существующий image
-    docker_host: unix:///Users/dyuzha/.config/colima/default/docker.sock
     user: root
     privileged: true
     cgroupns_mode: host
