@@ -22,7 +22,7 @@ Ansible-роль устанавливает и настраивает прокс
 
 - Debian Bookworm или Trixie;
 - Ubuntu Focal или Jammy;
-- Ansible версии 2.8 или новее (совпадает с `min_ansible_version` в `meta/main.yml`);
+- Ansible версии 2.10 или новее (совпадает с `min_ansible_version` в `meta/main.yml`);
 - права `become: true` на целевых хостах;
 - доступ к интернету на целевых хостах;
 - коллекция `community.general`.
@@ -95,10 +95,12 @@ ansible-galaxy collection install community.general
     proxy3_use_ufw: true
     proxy3_clients:
       - name: client0
-        password: "{{ vault_proxy3_client0_password }}"
+        password: "{{ vault_proxy3_client_password }}"
   roles:
     - role: dyuzha.proxy3
 ```
+
+При нескольких клиентах каждому нужна своя переменная вида `vault_proxy3_client_<имя>_password`.
 
 Пароли клиентов не следует хранить в открытом виде. Разместите их в зашифрованных переменных Ansible Vault, например в `group_vars/<группа>/vault.yml`.
 
@@ -117,14 +119,16 @@ ansible-galaxy collection install community.general
 | `proxy3_dns` | list[string] | `1.1.1.1`, `1.0.0.1` | DNS-серверы для разрешения имён. |
 | `proxy3_use_ufw` | boolean | `false` | Устанавливать и настраивать UFW. При `false` firewall нужно настроить отдельно. |
 | `proxy3_build_essential_version` | string | `latest` | Версия пакета `build-essential`, устанавливаемого через APT. |
-| `proxy3_clients` | list[object] | — | Клиенты прокси. Пустой список означает отсутствие проверки авторизации. |
+| `proxy3_apt_update_cache` | boolean | `true` | Обновлять ли кэш APT перед установкой `build-essential`. |
+| `proxy3_apt_lock_timeout` | integer | `900` | Таймаут ожидания блокировки APT/DPKG при установке `build-essential`. |
+| `proxy3_clients` | list[object] | `[]` | Клиенты прокси. Пустой список означает отсутствие проверки авторизации. |
 
 Элемент `proxy3_clients` имеет следующий формат:
 
 ```yaml
 proxy3_clients:
   - name: client0
-    password: "{{ vault_proxy3_client0_password }}"
+    password: "{{ vault_proxy3_client_password }}"
 ```
 
 ## Теги
@@ -198,6 +202,8 @@ GitHub Actions запускает `make check` на каждый push и pull re
 - При включённом UFW роль открывает HTTP-порт, SOCKS-порт и SSH-порт Ansible (`ansible_port` или `22/tcp`).
 - Роль не управляет внешними правилами firewall, если `proxy3_use_ufw` отключён.
 - Значения UID и GID по умолчанию могут конфликтовать с уже существующими пользователями или группами.
+- При включённом UFW роль задаёт политику `default deny incoming` для всего хоста.
+- При пустом `proxy3_clients` прокси принимает подключения без авторизации.
 
 ## Лицензия
 
