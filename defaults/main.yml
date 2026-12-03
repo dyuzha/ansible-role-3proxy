@@ -33,7 +33,6 @@ proxy3_apt_update_cache: true
 # Таймаут ожидания блокировки apt/dpkg при установке build-essential.
 proxy3_apt_lock_timeout: 900
 
-# Клиенты прокси; при пустом или неопределённом списке принимаются все подключения.
-proxy3_clients:
-  - name: client0
-    password: qwe123
+# Клиенты прокси; пустой список отключает авторизацию (auth none в шаблоне).
+# Пароли задаются только из vault и проверяются assert'ом в tasks/main.yml.
+proxy3_clients: []
