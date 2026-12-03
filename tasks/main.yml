@@ -1,4 +1,19 @@
 ---
+- name: "Assert required variables"
+  ansible.builtin.assert:
+    that:
+      - client.password | default('', true) | length > 0
+    fail_msg: >-
+      Не задан пароль клиента {{ client.name }}: заполните vault-переменную
+      vault_proxy3_client_<имя>_password в inventory/group_vars/all/vault.yml
+      (временно — tmp_vault.yml), см. rules/secrets.md.
+    quiet: true
+  loop: "{{ proxy3_clients | default([]) }}"
+  loop_control:
+    loop_var: client
+    label: "{{ client.name }}"
+  tags: always
+
 - name: "Install"
   ansible.builtin.import_tasks: install.yml
   tags: install
