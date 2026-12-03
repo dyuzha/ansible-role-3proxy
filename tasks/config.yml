@@ -5,7 +5,8 @@
     state: directory
     owner: proxy3
     group: proxy3
-    mode: "600"
+    # 750: владельцу нужен x для входа в каталог, остальным доступ к конфигу не нужен.
+    mode: "750"
   become: true
 
 - name: "config | Generate encrypted passwords"
