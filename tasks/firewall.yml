@@ -6,16 +6,13 @@
     update_cache: true
   become: true
 
-- name: "firewall | Enable UFW"
-  community.general.ufw:
-    state: enabled
-  become: true
-
+# Правила открываются до включения: включение UFW с политикой deny при
+# незакрытом SSH-порте обрывает текущую сессию Ansible.
 - name: "firewall | Allow proxy ports in UFW"
   community.general.ufw:
     rule: allow
     port: "{{ port }}"
-    protocol: tcp
+    proto: tcp
   loop:
     - "{{ proxy3_http_port }}"
     - "{{ proxy3_socks_port }}"
@@ -25,3 +22,12 @@
     label: "{{ port }}/tcp"
   become: true
   notify: "Reload UFW"
+
+# default/direction задаются явно: без них политика хоста остаётся той,
+# что была до роли, и ослабленный ранее firewall не закрывается.
+- name: "firewall | Enable UFW"
+  community.general.ufw:
+    state: enabled
+    default: deny
+    direction: incoming
+  become: true
