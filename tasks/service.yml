@@ -3,8 +3,9 @@
   ansible.builtin.copy:
     src: 3proxy.service
     dest: /etc/systemd/system/3proxy.service
-    owner: proxy3
-    group: proxy3
+    owner: root
+    group: root
+    # 644: systemd требует юнит, не записываемый группой и остальными.
     mode: "644"
   become: true
   notify: "Restart 3proxy service"
